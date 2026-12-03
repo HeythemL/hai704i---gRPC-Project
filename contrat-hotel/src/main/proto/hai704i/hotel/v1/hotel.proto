@@ -1,0 +1,131 @@
+// Contrat Hotel gRPC — HAI704I TP4
+//
+// Paquet Protobuf : hai704i.hotel.v1  (nom du service sur le fil :
+//   /hai704i.hotel.v1.Hotel/Rechercher)
+// Paquet Java     : hai704i.hotel.contrat  (classes engendrees seulement)
+//
+// Voir docs/contrat-A1.md pour les justifications de chaque choix.
+
+syntax = "proto3";
+
+package hai704i.hotel.v1;
+
+option java_multiple_files = true;
+option java_package = "hai704i.hotel.contrat";
+
+service Hotel {
+  // Recherche d'offres pour un sejour donne.
+  // Reponse : InfoHotel + liste d'Offre (vide si aucune correspondance = OK).
+  rpc Rechercher(RechercherRequete) returns (RechercherReponse);
+
+  // Consultation d'une offre precise (recalcul du prix pour le sejour).
+  rpc ConsulterOffre(ConsulterOffreRequete) returns (ConsulterOffreReponse);
+
+  // Recuperation de la photo d'une offre (bytes + type MIME).
+  // Appele seulement quand l'utilisateur selectionne l'offre.
+  rpc ObtenirPhoto(ObtenirPhotoRequete) returns (ObtenirPhotoReponse);
+
+  // Reservation avec cle d'idempotence.
+  // Mesmo agence + meme cle + meme contenu => meme reference (pas de double reservation).
+  rpc Reserver(ReserverRequete) returns (ReserverReponse);
+}
+
+// ----- Types de base -----
+
+// Date calendaire (sans fuseau horaire, sans heure).
+// Un Timestamp (instant) serait incorrect : une date d'arrivee "2027-03-14"
+// designe le meme jour quel que soit le fuseau.
+message Date {
+  int32 annee = 1;
+  int32 mois  = 2;  // 1-12
+  int32 jour  = 3;  // 1-31
+}
+
+// Sejour : dates + nombre de personnes.
+message Sejour {
+  Date arrivee       = 1;
+  Date depart        = 2;
+  int32 nb_personnes = 3;  // >= 1
+}
+
+// Montant monetaire : centimes (int64) + devise ISO 4217.
+// JAMAIS float/double : 0.1 n'est pas representable exactement en binaire.
+message Prix {
+  int64 centimes = 1;  // ex: 12345 = 123.45 EUR
+  string devise  = 2;  // "EUR", "USD"...
+}
+
+message Adresse {
+  string pays   = 1;
+  string ville  = 2;
+  string rue    = 3;
+  string numero = 4;
+}
+
+// ----- Messages metiers -----
+
+message InfoHotel {
+  string hotel_id = 1;   // identifiant stable, ex: "hotel-1"
+  string nom      = 2;   // nom d'affichage
+  Adresse adresse = 3;
+  int32 etoiles   = 4;   // 1-5
+}
+
+message Offre {
+  string offre_id     = 1;  // identifiant de chambre stable, ex: "CHAMBRE_101"
+  string type_chambre = 2;  // "Simple", "Double", "Suite"...
+  int32 nb_lits       = 3;
+  Prix prix_sejour    = 4;  // prix TOTAL pour le sejour (base x taux agence)
+}
+
+message Personne {
+  string nom    = 1;
+  string prenom = 2;
+}
+
+// ----- Messages RPC -----
+
+message RechercherRequete {
+  Sejour sejour = 1;
+  // optional : en proto3, un int64 plain vaut 0 par defaut.
+  // Sans optional, "pas de limite" et "max 0 centimes" sont indistinguables.
+  optional int64 prix_max_centimes = 2;
+}
+
+message RechercherReponse {
+  InfoHotel hotel = 1;
+  repeated Offre offres = 2;  // liste vide = aucune correspondance (OK, pas erreur)
+}
+
+message ConsulterOffreRequete {
+  string offre_id = 1;
+  Sejour sejour   = 2;  // renvoie pour recalcul du prix (taux agence depend du sejour)
+}
+
+message ConsulterOffreReponse {
+  InfoHotel hotel = 1;
+  Offre offre     = 2;
+}
+
+message ObtenirPhotoRequete {
+  string offre_id = 1;
+}
+
+message ObtenirPhotoReponse {
+  bytes contenu     = 1;  // octets bruts de l'image (JPEG, PNG...)
+  string type_media = 2;  // "image/jpeg", "image/png"...
+}
+
+message ReserverRequete {
+  string offre_id              = 1;
+  Sejour sejour                = 2;
+  Personne personne_principale = 3;
+  // Cle d'idempotence : UUID genere par le comparateur par "intention de reservation".
+  // Reutilisee a chaque retry. L'agence la transmet INCHANGEE.
+  string cle_idempotence       = 4;
+}
+
+message ReserverReponse {
+  string reference = 1;  // reference de reservation, ex: "RES-20270314-001"
+  Prix prix_total  = 2;  // prix total pour le sejour (base x taux agence)
+}

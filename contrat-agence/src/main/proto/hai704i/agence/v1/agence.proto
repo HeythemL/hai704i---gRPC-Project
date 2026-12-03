@@ -1,0 +1,41 @@
+// Contrat Agence gRPC — HAI704I TP4 (placeholder for Phase 1)
+//
+// Paquet Protobuf : hai704i.agence.v1
+// Paquet Java     : hai704i.agence.contrat
+//
+// Ce fichier est un squelette pour la phase 2 (compilation).
+// Le vrai contrat sera defini en Phase 5-6 (A4-A5).
+
+syntax = "proto3";
+
+package hai704i.agence.v1;
+
+option java_multiple_files = true;
+option java_package = "hai704i.agence.contrat";
+
+service Agence {
+  // Placeholder - sera defini en A4/A5
+  rpc Rechercher(RechercherRequete) returns (stream EvenementRecherche);
+  rpc Reserver(ReserverRequete) returns (ReserverReponse);
+}
+
+message RechercherRequete {
+  // Sera defini plus tard (Sejour, prix_max, etc.)
+  string placeholder = 1;
+}
+
+message EvenementRecherche {
+  oneof evenement {
+    // Offre offre = 1;
+    // EchecHotel echec = 2;
+    string placeholder = 1;
+  }
+}
+
+message ReserverRequete {
+  string placeholder = 1;
+}
+
+message ReserverReponse {
+  string placeholder = 1;
+}
